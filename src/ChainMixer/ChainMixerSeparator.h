@@ -16,7 +16,7 @@ public:
 	ChainMixerSeparatorModule();
 
 public:
-	bool Disabled() const { return false; }
+	bool Disabled() const override { return false; }
 
 protected:
 
