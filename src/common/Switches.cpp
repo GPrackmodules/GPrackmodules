@@ -6,6 +6,7 @@
 // * ThreeWayVerticalSwitch
 //
 
+#include "plugin.h"
 #include "Switches.h"
 
 TwoWayVerticalSwitch::TwoWayVerticalSwitch(int nMillimeter)

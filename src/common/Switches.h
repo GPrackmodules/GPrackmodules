@@ -8,9 +8,6 @@
 
 #pragma once
 
-#include "plugin.h"
-#include "../../../../../sdks/Rack-SDK/include/componentlibrary.hpp"
-
 //
 // Switch base classes
 //
