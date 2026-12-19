@@ -3,7 +3,7 @@ Dec 19, 2026
 
 <h4>New Modules</h4>
 
- *  Monophnoic - "Control a monophonic or duophonic synth from polyphonic signals.
+ *  Monophonic - Control a monophonic or duophonic synth from polyphonic signals.
 Also extracts pitch bend from V/Oct voltage
  *  Chained Mixer Separator 2HP - a 2HP blank module to be used as a visual separator without braking the mixer chain.
 
