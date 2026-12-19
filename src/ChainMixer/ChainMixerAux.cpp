@@ -56,7 +56,9 @@ void ChainMixerAuxModule::onSampleRateChange(const SampleRateChangeEvent &e) /*o
 void ChainMixerAuxModule::process(const ProcessArgs& args) /*override*/
 {
 	bool bWasDisabled = Disabled();
-	DetermineTypeInstance(the_pChainMixerAuxModel);
+	bool bMainPresent = false;
+	m_infAuxBuses.bAnyChannelSolo = false;
+	ExamineChain(the_pChainMixerAuxModel, &bMainPresent, &m_infAuxBuses.bAnyChannelSolo);
 	if (!bWasDisabled && Disabled())
 	{
 		lights[LightSolo1].setBrightness(0.0f);
@@ -90,6 +92,13 @@ void ChainMixerAuxModule::process(const ProcessArgs& args) /*override*/
 		lights[LightMute1].setBrightness(m_AuxInfo[0].bMute ? MUTE_BRIGHTNESS : DIM_BRIGHTNESS);
 	if (HandleBoolParam(m_AuxInfo[1].bMute, ParamMute2))
 		lights[LightMute2].setBrightness(m_AuxInfo[1].bMute ? MUTE_BRIGHTNESS : DIM_BRIGHTNESS);
+
+	if (!bMainPresent)
+	{
+		SetupBuses();
+		ProcessChannelModules(args);
+		ProcessAudioBuses(args, m_infAuxBuses, 1.0f, false);
+	}
 }
 
 void ChainMixerAuxModule::MuteSendsOnMainMute(bool bMuteSendsOnMainMute)
@@ -107,15 +116,7 @@ void ChainMixerAuxModule::GetAuxInfo(struct AuxInfo rInfo[2])
 	memcpy(rInfo, m_AuxInfo, sizeof(m_AuxInfo));
 }
 
-void ChainMixerAuxModule::ProcessAudioBuses(
-	const ProcessArgs& args,
-	float* pMainL, float* pMainR,
-	float* pAux1L, float* pAux1R,
-	float* pAux2L, float* pAux2R,
-	float fMainFactor,
-	bool bMainMute,
-	bool bAnyChannelSolo,
-	struct AuxInfo rInfo[2]) /*override*/
+void ChainMixerAuxModule::ProcessAudioBuses( const ProcessArgs& args, const BusInfo& rBusInfo, float fMainFactor, bool bMainMute)
 {
 	if (!m_bFadesInitialized)
 	{
@@ -140,15 +141,15 @@ void ChainMixerAuxModule::ProcessAudioBuses(
 	}
 	else
 	{
-		fSend1L = pAux1L != nullptr ? *pAux1L : 0.0f;
-		fSend1R = pAux1R != nullptr ? *pAux1R : 0.0f;
-		fSend2L = pAux2L != nullptr ? *pAux2L : 0.0f;
-		fSend2R = pAux2R != nullptr ? *pAux2R : 0.0f;
+		fSend1L = rBusInfo.pAux1L != nullptr ? *rBusInfo.pAux1L : 0.0f;
+		fSend1R = rBusInfo.pAux1R != nullptr ? *rBusInfo.pAux1R : 0.0f;
+		fSend2L = rBusInfo.pAux2L != nullptr ? *rBusInfo.pAux2L : 0.0f;
+		fSend2R = rBusInfo.pAux2R != nullptr ? *rBusInfo.pAux2R : 0.0f;
 	}
-	if (outputs[Send1L].isConnected() && pAux1L != nullptr)
+	if (outputs[Send1L].isConnected() && rBusInfo.pAux1L != nullptr)
 	{
 		outputs[Send1L].setVoltage(fSend1L);
-		if (outputs[Send1R].isConnected() && pAux1R != nullptr)
+		if (outputs[Send1R].isConnected() && rBusInfo.pAux1R != nullptr)
 			outputs[Send1R].setVoltage(fSend1R);
 		else
 			outputs[Send1R].setVoltage(0.0f);
@@ -156,16 +157,16 @@ void ChainMixerAuxModule::ProcessAudioBuses(
 	else
 	{
 		outputs[Send1L].setVoltage(0.0f);
-		if (outputs[Send1R].isConnected() && pAux1L != nullptr)
+		if (outputs[Send1R].isConnected() && rBusInfo.pAux1L != nullptr)
 			outputs[Send1R].setVoltage(fSend1L);	// yes, L
 		else
 			outputs[Send1R].setVoltage(0.0f);
 	}
 
-	if (outputs[Send2L].isConnected() && pAux2L != nullptr)
+	if (outputs[Send2L].isConnected() && rBusInfo.pAux2L != nullptr)
 	{
 		outputs[Send2L].setVoltage(fSend2L);
-		if (outputs[Send2R].isConnected() && pAux2R != nullptr)
+		if (outputs[Send2R].isConnected() && rBusInfo.pAux2R != nullptr)
 			outputs[Send2R].setVoltage(fSend2R);
 		else
 			outputs[Send2R].setVoltage(0.0f);
@@ -173,7 +174,7 @@ void ChainMixerAuxModule::ProcessAudioBuses(
 	else
 	{
 		outputs[Send2L].setVoltage(0.0f);
-		if (outputs[Send2R].isConnected() && pAux2L != nullptr)
+		if (outputs[Send2R].isConnected() && rBusInfo.pAux2L != nullptr)
 			outputs[Send2R].setVoltage(fSend2L);	// yes, L
 		else
 			outputs[Send2R].setVoltage(0.0f);
@@ -185,7 +186,7 @@ void ChainMixerAuxModule::ProcessAudioBuses(
 
 	// Return 1
 
-	if (pMainL == nullptr)
+	if (rBusInfo.pMainL == nullptr)
 	{
 		m_fadeReturn1.Start(0.0f);
 		m_fadeReturn2.Start(0.0f);
@@ -208,40 +209,40 @@ void ChainMixerAuxModule::ProcessAudioBuses(
 			{
 				if (inputs[Return1R].isConnected())
 				{ // return is stereo
-					if (pMainR != nullptr)
+					if (rBusInfo.pMainR != nullptr)
 					{
-						*pMainL += inputs[Return1L].getVoltageSum() * m_fFactorReturn1;
-						*pMainR += inputs[Return1R].getVoltageSum() * m_fFactorReturn1;
+						*rBusInfo.pMainL += inputs[Return1L].getVoltageSum() * m_fFactorReturn1;
+						*rBusInfo.pMainR += inputs[Return1R].getVoltageSum() * m_fFactorReturn1;
 					}
 					else
-						*pMainL += (inputs[Return1L].getVoltageSum() + inputs[Return1R].getVoltageSum()) * m_fFactorReturn1 * g_fMinus3dB;
+						*rBusInfo.pMainL += (inputs[Return1L].getVoltageSum() + inputs[Return1R].getVoltageSum()) * m_fFactorReturn1 * g_fMinus3dB;
 				}
 				else
 				{ // return is left only
 					float fReturn = inputs[Return1L].getVoltageSum();
 					// *pMainL +=  fReturn * m_fFactorReturn1;
-					if (pMainR != nullptr)
+					if (rBusInfo.pMainR != nullptr)
 					{
 						fReturn *= g_fMinus3dB;
-						*pMainL += fReturn * m_fFactorReturn1;
-						*pMainR += fReturn * m_fFactorReturn1;
+						*rBusInfo.pMainL += fReturn * m_fFactorReturn1;
+						*rBusInfo.pMainR += fReturn * m_fFactorReturn1;
 					}
 					else
-						*pMainL += fReturn * m_fFactorReturn1;
+						*rBusInfo.pMainL += fReturn * m_fFactorReturn1;
 
 				}
 			} // if (inputs[Return1L].isConnected())
 			else
 			{ // return is right only
 				float fReturn = inputs[Return1R].getVoltageSum();
-				if (pMainR != nullptr)
+				if (rBusInfo.pMainR != nullptr)
 				{
 					fReturn *= g_fMinus3dB;
-					*pMainL += fReturn * m_fFactorReturn1;
-					*pMainR += fReturn * m_fFactorReturn1;
+					*rBusInfo.pMainL += fReturn * m_fFactorReturn1;
+					*rBusInfo.pMainR += fReturn * m_fFactorReturn1;
 				}
 				else
-					*pMainL += fReturn * m_fFactorReturn1;
+					*rBusInfo.pMainL += fReturn * m_fFactorReturn1;
 			}
 		} // if (m_fFactorReturn1 > 0.0f)
 
@@ -264,39 +265,39 @@ void ChainMixerAuxModule::ProcessAudioBuses(
 			{
 				if (inputs[Return2R].isConnected())
 				{ // return is stereo
-					if (pMainR != nullptr)
+					if (rBusInfo.pMainR != nullptr)
 					{
-						*pMainL += inputs[Return2L].getVoltageSum() * m_fFactorReturn2;
-						*pMainR += inputs[Return2R].getVoltageSum() * m_fFactorReturn2;
+						*rBusInfo.pMainL += inputs[Return2L].getVoltageSum() * m_fFactorReturn2;
+						*rBusInfo.pMainR += inputs[Return2R].getVoltageSum() * m_fFactorReturn2;
 					}
 					else
-						*pMainL += (inputs[Return2L].getVoltageSum() + inputs[Return2R].getVoltageSum()) * m_fFactorReturn2 * g_fMinus3dB;
+						*rBusInfo.pMainL += (inputs[Return2L].getVoltageSum() + inputs[Return2R].getVoltageSum()) * m_fFactorReturn2 * g_fMinus3dB;
 				}
 				else
 				{ // return is left only
 					float fReturn = inputs[Return2L].getVoltageSum();
-					if (pMainR != nullptr)
+					if (rBusInfo.pMainR != nullptr)
 					{
 						fReturn *= g_fMinus3dB;
-						*pMainL += fReturn * m_fFactorReturn2;
-						*pMainR += fReturn * m_fFactorReturn2;
+						*rBusInfo.pMainL += fReturn * m_fFactorReturn2;
+						*rBusInfo.pMainR += fReturn * m_fFactorReturn2;
 					}
 					else
-						*pMainL += fReturn * m_fFactorReturn2;
+						*rBusInfo.pMainL += fReturn * m_fFactorReturn2;
 				}
 			} // if (inputs[Return2L].isConnected())
 			else
 			{
 				float fReturn = inputs[Return2R].getVoltageSum();
-				*pMainL +=  fReturn * m_fFactorReturn2;
-				if (pMainR != nullptr)
+				*rBusInfo.pMainL +=  fReturn * m_fFactorReturn2;
+				if (rBusInfo.pMainR != nullptr)
 				{
 					fReturn *= g_fMinus3dB;
-					*pMainL += fReturn * m_fFactorReturn2;
-					*pMainR += fReturn * m_fFactorReturn2;
+					*rBusInfo.pMainL += fReturn * m_fFactorReturn2;
+					*rBusInfo.pMainR += fReturn * m_fFactorReturn2;
 				}
 				else
-					*pMainL +=  fReturn * m_fFactorReturn2;
+					*rBusInfo.pMainL +=  fReturn * m_fFactorReturn2;
 			}
 		} // if (m_fFactorReturn1 > 0.0f)
 	} // fMainL != nullptr
@@ -378,6 +379,89 @@ void ChainMixerAuxModule::HandleMuteSoloQueue()
 		APP->history->push(pChanges);
 	} // while (MuteSoloEventFromQueue(ev))
 }
+
+void ChainMixerAuxModule::SetupBuses()
+{
+	m_AuxInfo[0].bConnected = outputs[Send1L].isConnected() || outputs[Send1R].isConnected();
+	m_AuxInfo[1].bConnected = outputs[Send2L].isConnected() || outputs[Send2R].isConnected();
+	m_AuxInfo[0].bMono = outputs[Send1L].isConnected() != outputs[Send1R].isConnected();
+	m_AuxInfo[1].bMono = outputs[Send2L].isConnected() != outputs[Send2R].isConnected();
+
+	if (m_AuxInfo[0].bConnected)
+	{
+		m_infAuxBuses.pAux1L = &m_fAux1L;
+		m_fAux1L = 0.0f;
+		if (!m_AuxInfo[0].bMono)
+		{
+			m_infAuxBuses.pAux1R = &m_fAux1R;
+			m_fAux1R = 0.0f;
+			m_infAuxBuses.bNeedStereo = true;
+		}
+		else
+		{
+			m_infAuxBuses.pAux1R = nullptr;
+			m_infAuxBuses.bNeedMono = true;
+
+		}
+	}
+	else
+	{
+		m_infAuxBuses.pAux1L = nullptr;
+		m_infAuxBuses.pAux1R = nullptr;
+	}
+	if (m_AuxInfo[1].bConnected)
+	{
+		m_infAuxBuses.pAux2L = &m_fAux2L;
+		m_fAux2L = 0.0f;
+		if (!m_AuxInfo[1].bMono)
+		{
+			m_infAuxBuses.pAux2R = &m_fAux2R;
+			m_fAux2R = 0.0f;
+			m_infAuxBuses.bNeedStereo = true;
+		}
+		else
+		{
+			m_infAuxBuses.pAux2R = nullptr;
+			m_infAuxBuses.bNeedMono = true;
+		}
+	}
+	else
+	{
+		m_infAuxBuses.pAux2L = nullptr;
+		m_infAuxBuses.pAux2R = nullptr;
+	}
+	m_infAuxBuses.bAnyAuxSolo = m_AuxInfo[0].bSolo || m_AuxInfo[1].bSolo;
+}
+
+void ChainMixerAuxModule::ProcessChannelModules(const ProcessArgs& args)
+{
+	// Collect audio from channel modules ...
+	// ... left ...
+	auto pModule = dynamic_cast<ChainMixerModule*>(leftExpander.module);
+	while (pModule != nullptr)
+	{
+		if ((pModule->Type() == ChainMixerModule::ModuleType::Channel ||
+			pModule->Type() == ChainMixerModule::ModuleType::ExtChannel) &&
+			!pModule->Disabled())
+		{
+			pModule->ProcessAudioBuses(args, m_infAuxBuses, 1.0f, false);
+		}
+		pModule = dynamic_cast<ChainMixerModule*>(pModule->leftExpander.module);
+	}
+	// ... and right
+	pModule = dynamic_cast<ChainMixerModule*>(rightExpander.module);
+	while (pModule != nullptr)
+	{
+		if ((pModule->Type() == ChainMixerModule::ModuleType::Channel ||
+			pModule->Type() == ChainMixerModule::ModuleType::ExtChannel)
+			&& !pModule->Disabled())
+		{
+			pModule->ProcessAudioBuses(args, m_infAuxBuses, 1.0f, false);
+		}
+		pModule = dynamic_cast<ChainMixerModule*>(pModule->rightExpander.module);
+	}
+}
+
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////
 /// WIDGET

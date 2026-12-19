@@ -2,12 +2,14 @@
 
 #include "ChainMixerModule.h"
 
-#define MAX_CHAINMIXER_CHANNELS		NUMBER_SVG_NUMBERS
-
 /////////////////////////////////////////////////////
 /// Module
 /////////////////////////////////////////////////////
 
+// The module doesn't really need a template para,eter, but otherwise
+// I'd need a separate file for it to stop linker erros (mutiple definition)
+
+template <int NUM_HP>
 class ChainMixerSeparatorModule : public ChainMixerModule
 {
 public:
@@ -25,6 +27,7 @@ private:
 /// Widget
 /////////////////////////////////////////////////////
 
+template <int NUM_HP>
 struct ChainMixerSeparatorWidget : ModuleWidget
 {
 public:
@@ -33,4 +36,7 @@ public:
 private:
 };
 
-extern Model* the_pChainMixerSeparatorModel;
+extern Model* the_pChainMixerSeparatorModel1HP;
+extern Model* the_pChainMixerSeparatorModel2HP;
+
+#include "ChainMixer/ChainMixerSeparator.ipp"

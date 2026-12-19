@@ -4,6 +4,8 @@
 #include "Fade.h"
 #include "Fade2.h"
 
+#define MAX_CHAINMIXER_CHANNELS		16
+
 #define TRIM_STEPS			180 // Parameter values go from -TRIM_STEPS to +TRIM_STEPS => +/- TRIM_STEPS/10 dB
 #define TRIM_STEPS_F		(static_cast<float>(TRIM_STEPS))
 
@@ -26,17 +28,10 @@ public:
 	bool SetSoloExternal(bool bSolo, bool bSaveCurrent, MultiParamChange& rHistoryBuf) override;
 	bool RestoreSoloExternal(MultiParamChange& rHistoryBuf) override;
 
-	void ProcessAudioBuses(	// called from the main module's process() function. Always override in channel modules to at least call AdvanceFades!
-	const ProcessArgs& args,
-	float* pMainL, float* pMainR,
-	float* pAux1L, float* pAux1R,
-	float* pAux2L, float* pAux2R,
-	float fMainFactor,
-	bool bMainMute,
-	bool bAnyChannelSolo,
-	struct AuxInfo rAuxInfo[2]) override;
+	void ProcessAudioBuses(const ProcessArgs& args, const BusInfo& rBusInfo, float fMainFactor, bool bMainMute) override;
 
 protected:
+	bool IsChannelModule() const override { return true; }
 	// overrideables
 	virtual int SoloParam() const = 0;
 	virtual int MuteParam() const = 0;

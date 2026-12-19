@@ -56,19 +56,14 @@ public:
 	void MuteSendsOnMainMute(bool bMuteSendsOnMainMute);
 	void GetAuxInfo(struct AuxInfo rInfo[2]);
 	bool Disabled() const override { return TypeInstance() > 1; }
-	void ProcessAudioBuses(
-		const ProcessArgs& args,
-		float* pMainL, float* pMainR,
-		float* pAux1L, float* pAux1R,
-		float* pAux2L, float* pAux2R,
-		float fMainFactor,
-		bool bMainMute,
-		bool bAnyChannelSolo,
-		struct AuxInfo rInfo[2]) override;
+	void ProcessAudioBuses(const ProcessArgs& args, const BusInfo& rBusInfo, float fMainFactor, bool bMainMute) override;
 
 protected:
 	void HandleMuteSoloQueue();
 
+private:
+	void SetupBuses();
+	void ProcessChannelModules(const ProcessArgs& args);
 
 private:
 	struct ChainMixerAuxWidget* m_pWidget = nullptr;
@@ -82,8 +77,16 @@ private:
 	Fade m_fadeReturn2;
 	bool m_bMuteSendsOnMainMute = false;
 
+	// Aux buses, used only when there is no main module
+	float m_fAux1L = 0.0f;
+	float m_fAux1R = 0.0f;
+	float m_fAux2L = 0.0f;
+	float m_fAux2R = 0.0f;
+
 	bool m_bOldSolo[2] = { false, false };
 	bool m_bOldSoloValid[2] = { false, false };
+
+	BusInfo m_infAuxBuses;
 };
 
 struct ChainMixerAuxWidget : ModuleWidget

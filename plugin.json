@@ -1,7 +1,7 @@
 {
   "slug": "GP",
   "name": "GPrackmodules",
-  "version": "2.3.2",
+  "version": "2.3.3",
   "license": "GPL-3.0-or-later",
   "brand": "GPaudio",
   "author": "GP",
@@ -106,6 +106,17 @@
       ]
     },
     {
+      "slug": "ChainMixerSeparator2HP",
+      "name": "Chained Mixer Separator 2HP",
+      "description": "2HP blank module to be used as a visual separator without braking the mixer chain",
+      "manualUrl": "https://gprackmodules.github.io/GPrackmodules/ChainedMixer.html",
+      "tags": [
+        "Mixer",
+        "Expander",
+        "Blank"
+      ]
+    },
+    {
       "slug": "StereoChorus",
       "name": "Stereo Chorus",
       "description": "Stereo Chorus with up to four voices end external modulation through CV inputs",
@@ -142,6 +153,16 @@
       "manualUrl": "https://gprackmodules.github.io/GPrackmodules/Song.html",
       "tags": [
         "Utility"
+      ]
+    },
+    {
+      "slug": "Monophonic",
+      "name": "Monophonic",
+      "description": "Control a monophonic or duophonic synth from polyphonic signals. Also extracts pitch bend from V/Oct voltage",
+      "manualUrl": "https://gprackmodules.github.io/GPrackmodules/Monophonic.html",
+      "tags": [
+        "Utility",
+        "Polyphonic"
       ]
     }
   ]

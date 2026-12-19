@@ -30,6 +30,20 @@ struct AuxInfo
 	bool bMute = false;
 };
 
+struct BusInfo
+{
+	float* pMainL = nullptr;
+	float* pMainR = nullptr;
+	float* pAux1L = nullptr;
+	float* pAux1R = nullptr;
+	float* pAux2L = nullptr;
+	float* pAux2R = nullptr;
+	bool bNeedMono = false;
+	bool bNeedStereo = false;
+	bool bAnyChannelSolo = false;
+	bool bAnyAuxSolo = false;
+};
+
 class ChainMixerModule : public Module
 {
 public:
@@ -64,15 +78,7 @@ public:
 
 	// process (ext)channel/aux/main and add to audio buses.
 	// If a bus is mono, the right channel pointer is null. if an output is not connected, both pointers are null.
-	virtual void ProcessAudioBuses(
-		const ProcessArgs& args,
-		float* pMainL, float* pMainR,
-		float* pAux1L, float* pAux1R,
-		float* pAux2L, float* pAux2R,
-		float fMainFactor,
-		bool bMainMute,
-		bool bAnyChannelSolo,
-		struct AuxInfo rInfo[2])
+	virtual void ProcessAudioBuses(const ProcessArgs& args, const BusInfo& rBusInfo, float fMainFactor, bool bMainMute)
 	{
 	}
 
@@ -91,13 +97,16 @@ public:
 /////////////////////////////////////
 
 protected:
+	virtual bool IsChannelModule() const { return false; }
 	void ClearNeighborMuteSolo(bool bIsMute, bool bSaveCurrent, MultiParamChange& rHistoryBuf) const; // bSaveCurrent only applies to solo
 	void RestoreNeighborSolo(MultiParamChange& rHistoryBuf) const; // bSaveCurrent only applies to solo
 	bool MuteSoloEventFromQueue(MuteSoloEvent& event); // Must be called from inside MuteSoloMutex() lock
 	bool HandleMute(int nParam, bool bForce = false);	// true if changed
 	bool HandleSolo(int nParam, bool bForce = false);	// true if changed
 	bool HandleBoolParam(bool& rValue, int nParam, bool bForce = false);	// true if changed
-	void DetermineTypeInstance(const Model* pModel);	// walk left and count neighbors of same type
+	// Traverse chain
+	void DetermineTypeInstance(const Model* pModel);	// only count instances of matching types
+	void ExamineChain(const Model* pModel, bool* pMainPresent = nullptr, bool* pAnyChannelSolo = nullptr, class ChainMixerAuxModule** ppAuxModule = nullptr);	// also check if aux or main modules are present
 
 /////////////////////////////////////
 /// Private Data

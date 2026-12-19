@@ -48,6 +48,7 @@ include_directories(
 	${CMAKE_SOURCE_DIR}/src/Clamp
 	${CMAKE_SOURCE_DIR}/src/MultiControl
 	${CMAKE_SOURCE_DIR}/src/PhraseSelect
+	${CMAKE_SOURCE_DIR}/src/Monophonic
 )
 
 target_sources(${RACK_PLUGIN_LIB} PRIVATE
@@ -56,6 +57,8 @@ target_sources(${RACK_PLUGIN_LIB} PRIVATE
 	src/common/Fade.cpp
 	src/common/Fade2.cpp
 	src/common/MultiParamChange.cpp
+	src/common/Switches.cpp
+	src/common/Lights.cpp
 	src/AB/ABDisplay.cpp
 	src/AB/AB4.cpp
 	src/AB/AB8.cpp
@@ -68,7 +71,6 @@ target_sources(${RACK_PLUGIN_LIB} PRIVATE
 	src/ChainMixer/ChainMixerExtChannel.cpp
 	src/ChainMixer/ChainMixerMain.cpp
 	src/ChainMixer/ChainMixerAux.cpp
-	src/ChainMixer/ChainMixerSeparator.cpp
 	src/StereoChorus/StereoChorus.cpp
 	src/StereoChorus/ChorusDelayLine.cpp
 	src/Rotary/Rotary.cpp
@@ -77,4 +79,5 @@ target_sources(${RACK_PLUGIN_LIB} PRIVATE
 	src/Rotary/Rotor4.cpp
 	src/Clamp/Clamp.cpp
 	src/PhraseSelect/PhraseSelect.cpp
+	src/Monophonic/Monophonic.cpp
 )

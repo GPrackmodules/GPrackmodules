@@ -60,17 +60,9 @@ void ChainMixerChannelModule::process(const ProcessArgs& args) /*override*/
 // Audio processing for all buses
 // Called from the main module's process() function
 
-void ChainMixerChannelModule::ProcessAudioBuses(
-	const ProcessArgs& args,
-	float* pMainL, float* pMainR,
-	float* pAux1L, float* pAux1R,
-	float* pAux2L, float* pAux2R,
-	float fMainFactor,
-	bool bMainMute,
-	bool bAnyChannelSolo,
-	struct AuxInfo rAuxInfo[2])
+void ChainMixerChannelModule::ProcessAudioBuses(const ProcessArgs& args, const BusInfo& rBusInfo, float fMainFactor, bool bMainMute) /*override*/
 {
-	base::ProcessAudioBuses(args, pMainL, pMainR, pAux1L, pAux1R, pAux2L, pAux2R, fMainFactor, bMainMute, bAnyChannelSolo, rAuxInfo);
+	base::ProcessAudioBuses(args, rBusInfo, fMainFactor, bMainMute);
 	AdvanceFades();
 }
 

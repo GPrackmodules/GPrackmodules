@@ -64,15 +64,8 @@ public:
 	void process(const ProcessArgs& args) override;
 	void SetWidget(struct ChainMixerExtChannelWidget* pWidget) { m_pWidget = pWidget; }
 	bool Disabled() const override { return TypeInstance() > MAX_CHAINMIXER_EXTCHANNELS; }
-	void ProcessAudioBuses(	// called from main module's process() function
-		const ProcessArgs& args,
-		float* pMainL, float* pMainR,
-		float* pAux1L, float* pAux1R,
-		float* pAux2L, float* pAux2R,
-		float fMainFactor,
-		bool bMainMute,
-		bool bAnyChannelSolo,
-		struct AuxInfo rAuxInfo[2]) override;
+	// called from main module's process() function:
+	void ProcessAudioBuses(const ProcessArgs& args, const BusInfo& rBusInfo, float fMainFactor, bool bMainMute) override;
 
 	bool Solo() override;
 	bool Mute() override;
@@ -96,8 +89,13 @@ private:
 	struct ChainMixerExtChannelWidget* m_pWidget = nullptr;
 	bool m_bInitialized = false;
 
+	bool m_bMainPresent = false;
+	bool m_bAuxPresent = false;
+
 	// Extended
 	bool m_bApplyMainFader = false;
+
+	BusInfo m_infNoBuses;
 };
 
 /////////////////////////////////////////////////////
@@ -117,6 +115,7 @@ private:
 	int m_nTypeInstance = -1;
 	bool m_bDarkMode;
 	SvgWidget* m_pNumberWidget;
+	bool m_bStandalone = true;
 };
 
 extern Model* the_pChainMixerExtChannelModel;

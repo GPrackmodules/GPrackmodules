@@ -59,13 +59,19 @@ void MultiControlModule<NUM_INDEV>::process(const ProcessArgs& args) /*override*
 {
 	if (!m_bInitialized)
 	{
+		// on the very fist sample all inputs are at their default values, because Rack hasn't processed any modules yet
+		m_bInitialized = true;
+		m_bSecondSample = true;
+		return;
+	}
+	if (m_bSecondSample)
+	{
 		int nOutputChannels = iround(params[ParamOutputChannels].getValue());
 		UpdateNumOutputChannels(nOutputChannels, args.frame);
 		HandleEnable(args, true);
-		m_bInitialized = true;
+		m_bSecondSample = false;
 	}
-	else
-		HandleEnable(args, false);
+	HandleEnable(args, false);
 
 	if (m_nNewOutputChannels > 0)
 	{
@@ -73,6 +79,7 @@ void MultiControlModule<NUM_INDEV>::process(const ProcessArgs& args) /*override*
 		m_nNewOutputChannels = 0;
 	}
 
+	bool bGatesChanged = false;
 	// Handle Gate inputs to define mapping of channels
 	for (int nDevice = 0; nDevice < NUM_INDEV; nDevice++)
 	{
@@ -80,30 +87,25 @@ void MultiControlModule<NUM_INDEV>::process(const ProcessArgs& args) /*override*
 			continue;
 		Input& inGate = inputs[InputGateA + nDevice * NumColumnInputs];
 		int nInChannels = inGate.getChannels();
-		if (nInChannels == 1)
+		for (int nInChannel = 0; nInChannel < nInChannels; nInChannel++)
 		{
-			if (Enabled(nDevice))
+			bool bGate = inGate.getVoltage(nInChannel) > 1.0f;
+			if (bGate != m_Inputs[nDevice][nInChannel].bGated)
 			{
-				InputState& inState = m_Inputs[nDevice][0];
-				if (inState.nMappedOutChannel == -1)
-					MapInput(0, nDevice);
-			}
-		}
-		else
-		{
-			for (int nInChannel = 0; nInChannel < nInChannels; nInChannel++)
-			{
-				bool bGate = inGate.getVoltage(nInChannel) > 1.0f;
-				if (bGate != m_Inputs[nDevice][nInChannel].bGated)
+				m_Inputs[nDevice][nInChannel].bGated = bGate;
+				if (m_bStartOnGatesAfterEnable && !Enabled(nDevice))
+					continue;
+				if (bGate)
 				{
-					m_Inputs[nDevice][nInChannel].bGated = bGate;
-					if (m_bStartOnGatesAfterEnable && !Enabled(nDevice))
-						continue;
-					if (bGate)
+					if (nInChannels > 1 || m_Inputs[nDevice][0].nMappedOutChannel < 0) // already mapped, do not remap monophonic inputs
 						MapInput(nInChannel, nDevice);
-					else
+				}
+				else
+				{
+					if (nInChannels != 1)	// kkep channel for monophonic inputs
 						ReleaseInput(nInChannel, nDevice, args.frame);
 				}
+				bGatesChanged = true;
 			}
 		}
 	}
@@ -148,7 +150,10 @@ void MultiControlModule<NUM_INDEV>::process(const ProcessArgs& args) /*override*
 	{
 		const OutputState& stOut = m_Outputs[nOutChn];
 		if (stOut.nMappedInChannel < 0)
+		// {
+		// 	outputs[OutputGate].setVoltage(0.0f, nOutChn);
 			continue;
+		// }
 		int nInputOffset = stOut.nDevice * NumColumnInputs;
 		for (int nOutSocket = OutputVOct; nOutSocket <= OutputCV2; ++nOutSocket)
 		{
@@ -172,6 +177,42 @@ void MultiControlModule<NUM_INDEV>::process(const ProcessArgs& args) /*override*
 					fMaxModulation = fVoltage;
 			}
 		}
+	}
+	if (bGatesChanged)
+	{
+		printf("  In  ");
+		for (int d = 0; d < NUM_INDEV; ++d)
+		{
+			Input& inGate = inputs[InputGateA + d * NumColumnInputs];
+			int nInChannels = inGate.getChannels();
+			int nInChannel = 0;
+			for ( ; nInChannel < nInChannels; nInChannel++)
+			{
+				if (m_Inputs[d][nInChannel].bGated)
+					printf("1");
+				else
+					printf("0");
+			}
+			// for ( ; nInChannel < PORT_MAX_CHANNELS; nInChannel++)
+			printf("  ");
+		}
+		printf("  Out  ");
+		for (int o = 0; o < m_nOutputChannels; o++)
+		{
+			int nIn = m_Outputs[o].nMappedInChannel;
+			if (nIn < 0)
+			{
+				if (outputs[OutputGate].getVoltage(o) > 0.0f)
+					printf("!");
+				else
+					printf("_");
+			}
+			else if (nIn < 10)
+				printf("%c", '0' + nIn);
+			else
+				printf("%c", 'A' + nIn - 10);
+		}
+		printf("\n");
 	}
 	outputs[OutputAftertouchM].setVoltage(fMaxAftertouch);
 	outputs[OutputModulationM].setVoltage(fMaxModulation);
@@ -216,8 +257,12 @@ void MultiControlModule<NUM_INDEV>::HandleEnable(const ProcessArgs& args, bool b
 template <int NUM_INDEV>
 bool MultiControlModule<NUM_INDEV>::MapInput(int nInChannel, int nDevice)
 {
+	printf("Mapping [%d] %d: ", nDevice, nInChannel);
 	if (m_mapReleasedOutputs.empty()) // no channel available for use
+	{
+		printf("No output available\n");
 		return false;
+	}
 	auto itBegin = m_mapReleasedOutputs.begin();
 	int nOutCh = itBegin->second;
 	for (int o = 0; o < m_nOutputChannels; o++)
@@ -233,23 +278,33 @@ bool MultiControlModule<NUM_INDEV>::MapInput(int nInChannel, int nDevice)
 	m_Outputs[nOutCh].nMappedInChannel = nInChannel;
 	m_Inputs[nDevice][nInChannel].nMappedOutChannel = nOutCh;
 	m_mapReleasedOutputs.erase(itBegin);
+	printf("OutCh = %d, V/Oct = %.3f\n", nOutCh, inputs[InputVOctA + nDevice * NumColumnInputs].getVoltage(nInChannel));
 	return true;
 }
 
 template <int NUM_INDEV>
 bool MultiControlModule<NUM_INDEV>::ReleaseInput(int nInChannel, int nDevice, int64_t nFrame)
 {
+	printf("Release [%d] %d: ", nDevice, nInChannel);
 	InputState& inState = m_Inputs[nDevice][nInChannel];
-	if (inState.nMappedOutChannel == -1)
+	int nOutCh = inState.nMappedOutChannel;
+	if (nOutCh == -1)
+	{
+		printf("No output mapped\n");
 		return false;
+	}
 	for (auto it = m_mapReleasedOutputs.begin(); it != m_mapReleasedOutputs.end(); /*nothing here*/)
 	{
-		if (it->second == inState.nMappedOutChannel) // remove any other references to this output channel
+		if (it->second == nOutCh) // remove any other references to this output channel
 			it = m_mapReleasedOutputs.erase(it);
 		else
 			++it;
 	}
 	m_mapReleasedOutputs.insert(pair<int64_t, int>(nFrame, inState.nMappedOutChannel));
+	outputs[OutputGate].setVoltage(0.0f, inState.nMappedOutChannel);
+	m_Outputs[nOutCh].nMappedInChannel = -1;
+	inState.nMappedOutChannel = -1;
+	printf("OutCh = %d, V/Oct = %.3f\n", nOutCh, inputs[InputVOctA + nDevice * NumColumnInputs].getVoltage(nInChannel));
 	return true;
 }
 

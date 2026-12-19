@@ -12,8 +12,13 @@
 #include "Clamp/Clamp.h"
 #include "MultiControl/MultiControl.h" // contains Dual- and TripleControl models, template class
 #include "PhraseSelect/PhraseSelect.h"
+#include "Monophonic/Monophonic.h"
 
 Plugin* the_pPluginInstance;
+
+// Must declkare these here, because their ipp file may be included multiple times causing linker errors
+Model* the_pChainMixerSeparatorModel1HP = createModel<ChainMixerSeparatorModule<1>, ChainMixerSeparatorWidget<1>>("ChainMixerSeparator");
+Model* the_pChainMixerSeparatorModel2HP = createModel<ChainMixerSeparatorModule<2>, ChainMixerSeparatorWidget<2>>("ChainMixerSeparator2HP");
 
 shared_ptr<Svg> NumberSvg(int nNumber)
 {
@@ -89,11 +94,13 @@ void init(Plugin* plugin)
 	plugin->addModel(the_pChainMixerExtChannelModel);
 	plugin->addModel(the_pChainMixerMainModel);
 	plugin->addModel(the_pChainMixerAuxModel);
-	plugin->addModel(the_pChainMixerSeparatorModel);
+	plugin->addModel(the_pChainMixerSeparatorModel1HP);
+	plugin->addModel(the_pChainMixerSeparatorModel2HP);
 	plugin->addModel(the_pStereoChorusModel);
 	plugin->addModel(the_pRotaryModel);
 	plugin->addModel(the_pClampModel);
 	plugin->addModel(the_pDualControlModel);
 	plugin->addModel(the_pTripleControlModel);
 	plugin->addModel(the_pPhraseSelectModel);
+	plugin->addModel(the_pMonophonicModel);
 }

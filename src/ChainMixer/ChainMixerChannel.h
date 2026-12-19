@@ -2,8 +2,6 @@
 
 #include "ChainMixerChannelBase.h"
 
-#define MAX_CHAINMIXER_CHANNELS		NUMBER_SVG_NUMBERS
-
 /////////////////////////////////////////////////////
 /// Module
 /////////////////////////////////////////////////////
@@ -44,15 +42,8 @@ public:
 	//void SetSampleRate(float fSamplerate);
 	void process(const ProcessArgs& args) override;
 	bool Disabled() const override { return TypeInstance() > MAX_CHAINMIXER_CHANNELS; }
-	void ProcessAudioBuses(	// called from main module's process() function
-		const ProcessArgs& args,
-		float* pMainL, float* pMainR,
-		float* pAux1L, float* pAux1R,
-		float* pAux2L, float* pAux2R,
-		float fMainFactor,
-		bool bMainMute,
-		bool bAnyChannelSolo,
-		struct AuxInfo rAuxInfo[2]) override;
+	// called from main module's process() function:
+	void ProcessAudioBuses(const ProcessArgs& args, const BusInfo& rBusInfo, float fMainFactor, bool bMainMute) override;
 
 protected:
 	int SoloParam() const override { return (int)ParamId::ParamSolo; }

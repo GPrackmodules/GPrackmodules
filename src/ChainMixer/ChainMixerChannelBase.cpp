@@ -135,15 +135,7 @@ bool ChainMixerChannelBase::RestoreSoloExternal(MultiParamChange& rHistoryBuf) /
 // Audio processing for all buses
 // Called from the main module's process() function
 
-void ChainMixerChannelBase::ProcessAudioBuses(
-	const ProcessArgs& args,
-	float* pMainL, float* pMainR,
-	float* pAux1L, float* pAux1R,
-	float* pAux2L, float* pAux2R,
-	float fMainFactor,
-	bool bMainMute,
-	bool bAnyChannelSolo,
-	struct AuxInfo rAuxInfo[2])
+void ChainMixerChannelBase::ProcessAudioBuses(const ProcessArgs& args, const BusInfo& rBusInfo, float fMainFactor, bool bMainMute) /*override*/
 {
 	if (!m_bFadesInitialized)
 	{
@@ -154,11 +146,10 @@ void ChainMixerChannelBase::ProcessAudioBuses(
 		m_fadeAux2.SetSamplerate(args.sampleRate);
 		m_fadeMainBus.SetSamplerate(args.sampleRate);
 	}
-	bool bAnyAuxSolo = rAuxInfo[0].bSolo || rAuxInfo[1].bSolo;
 	bool bHaveMono = false;
 	bool bHaveStereo = false;
-	bool bNeedMono = false;
-	bool bNeedStereo = false;
+	bool bNeedMono = rBusInfo.bNeedMono;
+	bool bNeedStereo = rBusInfo.bNeedStereo;
 
 	//
 	// Input
@@ -186,34 +177,7 @@ void ChainMixerChannelBase::ProcessAudioBuses(
 		}
 	}
 
-	//
-	// determine required output signals
-	//
-	// if (m_fMainBusFactor > 0.0f)
-	// {
-		if (pMainL != nullptr)
-		{
-			if (pMainR != nullptr)
-				bNeedStereo = true;
-			else
-				bNeedMono = true;
-		}
-	// }
-	if (pAux1L != nullptr)
-	{
-		if (pAux1R != nullptr)
-			bNeedStereo = true;
-		else
-			bNeedMono = true;
-	}
-	if (pAux2L != nullptr)
-	{
-		if (pAux2R != nullptr)
-			bNeedStereo = true;
-		else
-			bNeedMono = true;
-	}
-	AddMonoStereoRequirements(bNeedMono, bNeedStereo); // handles the needs of direct out
+	AddMonoStereoRequirements(bNeedMono, bNeedStereo); // handles the needs of direct out in ext channel
 
 	if (!(bHaveMono || bHaveStereo) || !(bNeedMono || bNeedStereo))
 	{
@@ -227,7 +191,7 @@ void ChainMixerChannelBase::ProcessAudioBuses(
 		return;
 	}
 	float fFaderFactor = 0.0f;
-	if (!Mute() && (Solo() || !bAnyChannelSolo))
+	if (!Mute() && (Solo() || !rBusInfo.bAnyChannelSolo))
 		fFaderFactor = GPaudioFader::GainFactor(params[GainParam()].getValue()) * CVGainFactor();
 
 	if (bHaveMono)
@@ -282,77 +246,77 @@ void ChainMixerChannelBase::ProcessAudioBuses(
 	//
 	// Mix to main bus
 	//
-	if (bAnyAuxSolo || m_bMuteMain)
+	if (rBusInfo.bAnyAuxSolo || m_bMuteMain)
 		m_fadeMainBus.Start(0.0f);
 	else
 		m_fadeMainBus.Start(1.0f);
 
-	if (pMainL != nullptr)
+	if (rBusInfo.pMainL != nullptr)
 	{
-		if (pMainR != nullptr)
+		if (rBusInfo.pMainR != nullptr)
 		{
-			*pMainL += m_fPostL * m_fMainBusFactor;
-			*pMainR += m_fPostR * m_fMainBusFactor;
+			*rBusInfo.pMainL += m_fPostL * m_fMainBusFactor;
+			*rBusInfo.pMainR += m_fPostR * m_fMainBusFactor;
 		}
 		else
-			*pMainL += m_fPostMono * m_fMainBusFactor;
+			*rBusInfo.pMainL += m_fPostMono * m_fMainBusFactor;
 	}
 
 	//
 	// Aux sends
 	//
-	if (pAux1L != nullptr)
+	if (rBusInfo.pAux1L != nullptr)
 	{
 		float fParam = params[Aux1Param()].getValue();
 		float fFactor = SendQuantity::GainFactor(fParam);
 		m_fadeAux1.Start(fFactor);
 		if (m_bAux1Pre)
 		{
-			if (pAux1R != nullptr)
+			if (rBusInfo.pAux1R != nullptr)
 			{
-				*pAux1L += m_fPreL * fFactor;
-				*pAux1R += m_fPreR * fFactor;
+				*rBusInfo.pAux1L += m_fPreL * fFactor;
+				*rBusInfo.pAux1R += m_fPreR * fFactor;
 			}
 			else
-				*pAux1L += m_fPreMono * fFactor;
+				*rBusInfo.pAux1L += m_fPreMono * fFactor;
 		}
 		else
 		{
-			if (pAux1R != nullptr)
+			if (rBusInfo.pAux1R != nullptr)
 			{
-				*pAux1L += m_fPostL * fFactor;
-				*pAux1R += m_fPostR * fFactor;
+				*rBusInfo.pAux1L += m_fPostL * fFactor;
+				*rBusInfo.pAux1R += m_fPostR * fFactor;
 			}
 			else
-				*pAux1L += m_fPostMono * fFactor;
+				*rBusInfo.pAux1L += m_fPostMono * fFactor;
 		}
 	}
 	else
 		m_fadeAux1.Start(0.0f);
 
-	if (pAux2L != nullptr)
+	if (rBusInfo.pAux2L != nullptr)
 	{
 		float fFactor = SendQuantity::GainFactor(params[Aux2Param()].getValue());
 		m_fadeAux2.Start(fFactor);
 		if (m_bAux2Pre)
 		{
-			if (pAux2R != nullptr)
+			if (rBusInfo.pAux2R != nullptr)
 			{
-				*pAux2L += m_fPreL * fFactor;
-				*pAux2R += m_fPreR * fFactor;
+				*rBusInfo.pAux2L += m_fPreL * fFactor;
+				*rBusInfo.pAux2R += m_fPreR * fFactor;
 			}
 			else
-				*pAux2L += m_fPreMono * fFactor;
+				*rBusInfo.pAux2L += m_fPreMono * fFactor;
 		}
 		else
 		{
-			if (pAux2R != nullptr)
+			if (rBusInfo.pAux2R != nullptr)
 			{
-				*pAux2L += m_fPostL * fFactor;
-				*pAux2R += m_fPostR * fFactor;
+				*rBusInfo.pAux2L += m_fPostL * fFactor;
+				*rBusInfo.pAux2R += m_fPostR * fFactor;
 			}
 			else
-				*pAux2L += m_fPostMono * fFactor;
+				*rBusInfo.pAux2L += m_fPostMono * fFactor;
 		}
 	}
 	else

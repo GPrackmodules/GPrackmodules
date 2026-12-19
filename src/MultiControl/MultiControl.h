@@ -113,6 +113,7 @@ private:
 	};
 
 	bool m_bInitialized = false;
+	bool m_bSecondSample = false;
 
 	int m_nOutputChannels = 0;
 	int m_nNewOutputChannels = 0;

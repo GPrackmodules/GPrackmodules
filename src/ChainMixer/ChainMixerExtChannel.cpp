@@ -49,8 +49,12 @@ ChainMixerExtChannelModule::ChainMixerExtChannelModule() :
 
 void ChainMixerExtChannelModule::process(const ProcessArgs& args) /*override*/
 {
+	bool bAnyChannelSolo = false;
+	m_bMainPresent = false;
+	class ChainMixerAuxModule* pAuxModule = nullptr;
+	ExamineChain(the_pChainMixerExtChannelModel, &m_bMainPresent, &bAnyChannelSolo, &pAuxModule); // can change Disabled()
+	m_bAuxPresent = pAuxModule != nullptr;
 	bool bWasDisabled = Disabled();
-	DetermineTypeInstance(the_pChainMixerExtChannelModel); // can change Disabled()
 	if (!bWasDisabled && Disabled())
 	{
 		lights[LightAux1Pre].setBrightness(0.0f);
@@ -95,23 +99,20 @@ void ChainMixerExtChannelModule::process(const ProcessArgs& args) /*override*/
 		lights[LightMuteMain].setBrightness(m_bMuteMain ? MUTE_BRIGHTNESS : DIM_BRIGHTNESS);
 	if (HandleBoolParam(m_bApplyMainFader, ParamApplyMainFader, false))
 		lights[LightApplyMainFader].setBrightness(m_bApplyMainFader ? MAINFADER_BRIGHTNESS : DIM_BRIGHTNESS);
+
+	if (!m_bMainPresent && !m_bAuxPresent)
+	{
+		ProcessAudioBuses(args, m_infNoBuses, 1.0f, true);
+	}
 }
 
-// Audio processing for all busses
+// Audio processing for all buses
 // Called from the main module's process() function
 
-void ChainMixerExtChannelModule::ProcessAudioBuses(
-	const ProcessArgs& args,
-	float* pMainL, float* pMainR,
-	float* pAux1L, float* pAux1R,
-	float* pAux2L, float* pAux2R,
-	float fMainFactor,
-	bool bMainMute,
-	bool bAnyChannelSolo,
-	struct AuxInfo rAuxInfo[2])
+void ChainMixerExtChannelModule::ProcessAudioBuses(const ProcessArgs& args, const BusInfo& rBusInfo, float fMainFactor, bool bMainMute)
 {
 	// do main and aux bus mixing in base class
-	base::ProcessAudioBuses(args, pMainL, pMainR, pAux1L, pAux1R, pAux2L, pAux2R, fMainFactor, bMainMute, bAnyChannelSolo, rAuxInfo);
+	base::ProcessAudioBuses(args, rBusInfo, fMainFactor, bMainMute);
 
 	//
 	// Direct outs

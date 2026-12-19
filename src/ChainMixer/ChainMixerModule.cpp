@@ -13,6 +13,7 @@
 #include "ChainMixerExtChannel.h"
 #include "ChainMixerMain.h"
 #include "ChainMixerAux.h"
+#include "ChainMixerSeparator.h"
 
 const float g_fMinus3dB = sqrt(0.5f);
 
@@ -140,10 +141,69 @@ void ChainMixerModule::DetermineTypeInstance(const Model* pModel)
 		}
 		else
 		{
-			if (dynamic_cast<ChainMixerModule*>(pModule) == nullptr)
+			if (pNeighborModel->plugin != the_pPluginInstance)
+				break;
+			if (strncmp(pNeighborModel->slug.c_str(), "ChainMixer", 10) != 0)
 				break;
 		}
 	}
 	m_nTypeInstance = nSameTypeCount + 1;
+}
+
+
+void ChainMixerModule::ExamineChain(const Model* pModel, bool* pMainPresent /*= nullptr*/, bool* pAnyChannelSolo /*= nullptr*/, class ChainMixerAuxModule** ppAuxModule /*= nullptr*/)
+{
+	int nSameTypeCount = 0;
+	for (Module* pModule = leftExpander.module; pModule != nullptr; pModule = pModule->leftExpander.module)
+	{
+		Model* pNeighborModel = pModule->getModel();
+		// go left and count channel/ext channel modules
+		if (pNeighborModel == the_pChainMixerChannelModel || pNeighborModel == the_pChainMixerExtChannelModel)
+		{
+			auto pMixerModule = static_cast<ChainMixerModule*>(pModule);
+			if (pAnyChannelSolo != nullptr && pMixerModule->Solo())
+				*pAnyChannelSolo = true;
+			if (IsChannelModule())
+				nSameTypeCount++;
+		}
+		else
+		{
+			if (pNeighborModel->plugin != the_pPluginInstance)
+				break;
+			if (strncmp(pNeighborModel->slug.c_str(), "ChainMixer", 10) != 0)
+				break;
+
+			if (pModel == pNeighborModel)
+				++nSameTypeCount;
+			if (pNeighborModel == the_pChainMixerMainModel && pMainPresent != nullptr)
+				*pMainPresent = true;
+			else if (pNeighborModel == the_pChainMixerAuxModel)
+			{
+				if (ppAuxModule != nullptr && *ppAuxModule == nullptr)
+					*ppAuxModule = dynamic_cast<ChainMixerAuxModule*>(pModule);
+			}
+		}
+	}
+	m_nTypeInstance = nSameTypeCount + 1;
+	if (pMainPresent != nullptr || ppAuxModule != nullptr)
+	{
+		//go right, only look for main and auxmodules
+		for (Module* pModule = rightExpander.module; pModule != nullptr; pModule = pModule->rightExpander.module)
+		{
+			Model* pNeighborModel = pModule->getModel();
+			if (pNeighborModel->plugin != the_pPluginInstance)
+				break;
+			if (strncmp(pNeighborModel->slug.c_str(), "ChainMixer", 10) != 0)
+				break;
+
+			if (pNeighborModel == the_pChainMixerMainModel && pMainPresent != nullptr)
+				*pMainPresent = true;
+			else if (pNeighborModel == the_pChainMixerAuxModel)
+			{
+				if (ppAuxModule != nullptr && *ppAuxModule == nullptr)
+					*ppAuxModule = static_cast<ChainMixerAuxModule*>(pModule);
+			}
+		}
+	}
 }
 
